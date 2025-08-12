@@ -29,12 +29,12 @@ namespace cuda {
 #define INTER_RESIZE_COEF_SCALE (1 << INTER_RESIZE_COEF_BITS)
 #define CAST_BITS (INTER_RESIZE_COEF_BITS << 1)
 
-static texture<uchar, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c1_ref;
-static texture<uchar4, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c4_ref;
-static texture<float, cudaTextureType2D,
-               cudaReadModeElementType> float_c1_ref;
+// static texture<uchar, cudaTextureType2D,
+//                cudaReadModeNormalizedFloat> uchar_c1_ref;
+// static texture<uchar4, cudaTextureType2D,
+//                cudaReadModeNormalizedFloat> uchar_c4_ref;
+// static texture<float, cudaTextureType2D,
+//                cudaReadModeElementType> float_c1_ref;
 
 template <typename T>
 __DEVICE__
@@ -109,58 +109,58 @@ uchar4 bilinearSample(uchar4 values[][2], int x0, int x1, int y0, int y1) {
   return result;
 }
 
-__global__
-void resizeLinearTextureKernel(uchar* dst, int dst_rows, int dst_cols,
-                               int channels, int dst_stride, float col_scale,
-                               float row_scale) {
-  int element_x = blockIdx.x * blockDim.x + threadIdx.x;
-  int element_y = blockIdx.y * blockDim.y + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// __global__
+// void resizeLinearTextureKernel(uchar* dst, int dst_rows, int dst_cols,
+//                                int channels, int dst_stride, float col_scale,
+//                                float row_scale) {
+//   int element_x = blockIdx.x * blockDim.x + threadIdx.x;
+//   int element_y = blockIdx.y * blockDim.y + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float coordinate_x = (element_x + 0.5f) * col_scale;
-  float coordinate_y = (element_y + 0.5f) * row_scale;
+//   float coordinate_x = (element_x + 0.5f) * col_scale;
+//   float coordinate_y = (element_y + 0.5f) * row_scale;
 
-  if (channels == 1) {
-    float value = tex2D(uchar_c1_ref, coordinate_x, coordinate_y);
-    value *= 255.0f;
+//   if (channels == 1) {
+//     float value = tex2D<float>(uchar_c1_ref, coordinate_x, coordinate_y);
+//     value *= 255.0f;
 
-    uchar* output = (uchar*)(dst + element_y * dst_stride);
-    output[element_x] = saturateCast(value);
-  }
-  else {  // channels == 4
-    float4 value = tex2D(uchar_c4_ref, coordinate_x, coordinate_y);
-    value.x *= 255.0f;
-    value.y *= 255.0f;
-    value.z *= 255.0f;
-    value.w *= 255.0f;
+//     uchar* output = (uchar*)(dst + element_y * dst_stride);
+//     output[element_x] = saturateCast(value);
+//   }
+//   else {  // channels == 4
+//     float4 value = tex2D<float4>(uchar_c4_ref, coordinate_x, coordinate_y);
+//     value.x *= 255.0f;
+//     value.y *= 255.0f;
+//     value.z *= 255.0f;
+//     value.w *= 255.0f;
 
-    uchar4* output = (uchar4*)(dst + element_y * dst_stride);
-    output[element_x] = saturateCastVector<uchar4, float4>(value);
-  }
-}
+//     uchar4* output = (uchar4*)(dst + element_y * dst_stride);
+//     output[element_x] = saturateCastVector<uchar4, float4>(value);
+//   }
+// }
 
-__global__
-void resizeLinearTextureKernel(float* dst, int dst_rows, int dst_cols,
-                               int channels, int dst_stride, float col_scale,
-                               float row_scale) {
-  int element_x = blockIdx.x * blockDim.x + threadIdx.x;
-  int element_y = blockIdx.y * blockDim.y + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// __global__
+// void resizeLinearTextureKernel(float* dst, int dst_rows, int dst_cols,
+//                                int channels, int dst_stride, float col_scale,
+//                                float row_scale) {
+//   int element_x = blockIdx.x * blockDim.x + threadIdx.x;
+//   int element_y = blockIdx.y * blockDim.y + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float coordinate_x = (element_x + 0.5f) * col_scale;
-  float coordinate_y = (element_y + 0.5f) * row_scale;
+//   float coordinate_x = (element_x + 0.5f) * col_scale;
+//   float coordinate_y = (element_y + 0.5f) * row_scale;
 
-  if (channels == 1) {
-    float value = tex2D(float_c1_ref, coordinate_x, coordinate_y);
+//   if (channels == 1) {
+//     float value = tex2D<float>(float_c1_ref, coordinate_x, coordinate_y);
 
-    float* output = (float*)(dst + element_y * dst_stride);
-    output[element_x] = value;
-  }
-}
+//     float* output = (float*)(dst + element_y * dst_stride);
+//     output[element_x] = value;
+//   }
+// }
 
 __global__
 void resizeLinearKernel(const uchar* src, int src_rows, int src_cols,
@@ -741,76 +741,76 @@ void resizeAreaC4Kernel1(const T* src, int src_rows, int src_cols,
   output[element_x] = saturateCastVector<Tn, float4>(sum);
 }
 
-__global__
-void resizeAreaTextureKernel(uchar* dst, int dst_rows, int dst_cols,
-                             int channels, int dst_stride, float col_scale,
-                             float row_scale, float inv_col_scale,
-                             float inv_row_scale) {
-  int element_x = blockIdx.x * blockDim.x + threadIdx.x;
-  int element_y = blockIdx.y * blockDim.y + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// __global__
+// void resizeAreaTextureKernel(uchar* dst, int dst_rows, int dst_cols,
+//                              int channels, int dst_stride, float col_scale,
+//                              float row_scale, float inv_col_scale,
+//                              float inv_row_scale) {
+//   int element_x = blockIdx.x * blockDim.x + threadIdx.x;
+//   int element_y = blockIdx.y * blockDim.y + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float float_x = element_x * col_scale;
-  float float_y = element_y * row_scale;
-  int int_x = floor(float_x);
-  int int_y = floor(float_y);
-  float_x = element_x + 1 - (int_x + 1) * inv_col_scale;
-  float_y = element_y + 1 - (int_y + 1) * inv_row_scale;
-  float_x = float_x <= 0 ? 0.f : float_x - floor(float_x);
-  float_y = float_y <= 0 ? 0.f : float_y - floor(float_y);
-  float_x += (int_x + 0.5f);
-  float_y += (int_y + 0.5f);
+//   float float_x = element_x * col_scale;
+//   float float_y = element_y * row_scale;
+//   int int_x = floor(float_x);
+//   int int_y = floor(float_y);
+//   float_x = element_x + 1 - (int_x + 1) * inv_col_scale;
+//   float_y = element_y + 1 - (int_y + 1) * inv_row_scale;
+//   float_x = float_x <= 0 ? 0.f : float_x - floor(float_x);
+//   float_y = float_y <= 0 ? 0.f : float_y - floor(float_y);
+//   float_x += (int_x + 0.5f);
+//   float_y += (int_y + 0.5f);
 
-  if (channels == 1) {
-    float value = tex2D(uchar_c1_ref, float_x, float_y);
-    value *= 255.0f;
+//   if (channels == 1) {
+//     float value = tex2D<float>(uchar_c1_ref, float_x, float_y);
+//     value *= 255.0f;
 
-    uchar* output = (uchar*)(dst + element_y * dst_stride);
-    output[element_x] = saturateCast(value);
-  }
-  else {  // channels == 4
-    float4 value = tex2D(uchar_c4_ref, float_x, float_y);
-    value.x *= 255.0f;
-    value.y *= 255.0f;
-    value.z *= 255.0f;
-    value.w *= 255.0f;
+//     uchar* output = (uchar*)(dst + element_y * dst_stride);
+//     output[element_x] = saturateCast(value);
+//   }
+//   else {  // channels == 4
+//     float4 value = tex2D<float4>(uchar_c4_ref, float_x, float_y);
+//     value.x *= 255.0f;
+//     value.y *= 255.0f;
+//     value.z *= 255.0f;
+//     value.w *= 255.0f;
 
-    uchar4* output = (uchar4*)(dst + element_y * dst_stride);
-    output[element_x] = saturateCastVector<uchar4, float4>(value);
-  }
-}
+//     uchar4* output = (uchar4*)(dst + element_y * dst_stride);
+//     output[element_x] = saturateCastVector<uchar4, float4>(value);
+//   }
+// }
 
-__global__
-void resizeAreaTextureKernel(float* dst, int dst_rows, int dst_cols,
-                             int channels, int dst_stride, float col_scale,
-                             float row_scale, float inv_col_scale,
-                             float inv_row_scale) {
-  int element_x = blockIdx.x * blockDim.x + threadIdx.x;
-  int element_y = blockIdx.y * blockDim.y + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// __global__
+// void resizeAreaTextureKernel(float* dst, int dst_rows, int dst_cols,
+//                              int channels, int dst_stride, float col_scale,
+//                              float row_scale, float inv_col_scale,
+//                              float inv_row_scale) {
+//   int element_x = blockIdx.x * blockDim.x + threadIdx.x;
+//   int element_y = blockIdx.y * blockDim.y + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float float_x = element_x * col_scale;
-  float float_y = element_y * row_scale;
-  int int_x = floor(float_x);
-  int int_y = floor(float_y);
-  float_x = element_x + 1 - (int_x + 1) * inv_col_scale;
-  float_y = element_y + 1 - (int_y + 1) * inv_row_scale;
-  float_x = float_x <= 0 ? 0.f : float_x - floor(float_x);
-  float_y = float_y <= 0 ? 0.f : float_y - floor(float_y);
-  float_x += (int_x + 0.5f);
-  float_y += (int_y + 0.5f);
+//   float float_x = element_x * col_scale;
+//   float float_y = element_y * row_scale;
+//   int int_x = floor(float_x);
+//   int int_y = floor(float_y);
+//   float_x = element_x + 1 - (int_x + 1) * inv_col_scale;
+//   float_y = element_y + 1 - (int_y + 1) * inv_row_scale;
+//   float_x = float_x <= 0 ? 0.f : float_x - floor(float_x);
+//   float_y = float_y <= 0 ? 0.f : float_y - floor(float_y);
+//   float_x += (int_x + 0.5f);
+//   float_y += (int_y + 0.5f);
 
-  if (channels == 1) {
-    float value = tex2D(float_c1_ref, float_x, float_y);
+//   if (channels == 1) {
+//     float value = tex2D<float>(float_c1_ref, float_x, float_y);
 
-    float* output = (float*)(dst + element_y * dst_stride);
-    output[element_x] = value;
-  }
-}
+//     float* output = (float*)(dst + element_y * dst_stride);
+//     output[element_x] = value;
+//   }
+// }
 
 __global__
 void resizeAreaKernel2(const uchar* src, int src_rows, int src_cols,
@@ -1060,43 +1060,46 @@ RetCode resize(const uchar* src, int src_rows, int src_cols, int channels,
   size_t src_pitch = src_stride * sizeof(uchar);
 
   if (interpolation == INTERPOLATION_LINEAR) {
-    if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
-      cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar>();
-      uchar_c1_ref.normalized = false;
-      uchar_c1_ref.filterMode = cudaFilterModeLinear;
-      uchar_c1_ref.addressMode[0] = cudaAddressModeClamp;
-      uchar_c1_ref.addressMode[1] = cudaAddressModeClamp;
-      code = cudaBindTexture2D(0, uchar_c1_ref, src, desc, src_cols, src_rows,
-                               (size_t)src_stride);
-      if (code != cudaSuccess) {
-        LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-        return RC_DEVICE_RUNTIME_ERROR;
-      }
+    // if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
+    //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar>();
+    //   uchar_c1_ref.normalized = false;
+    //   uchar_c1_ref.filterMode = cudaFilterModeLinear;
+    //   uchar_c1_ref.addressMode[0] = cudaAddressModeClamp;
+    //   uchar_c1_ref.addressMode[1] = cudaAddressModeClamp;
+    //   code = cudaBindTexture2D(0, uchar_c1_ref, src, desc, src_cols, src_rows,
+    //                            (size_t)src_stride);
+    //   if (code != cudaSuccess) {
+    //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+    //     return RC_DEVICE_RUNTIME_ERROR;
+    //   }
 
-      resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-          dst_cols, channels, dst_stride, col_scale, row_scale);
-    }
-    else if (channels == 4 && (src_pitch & (texture_alignment - 1)) == 0) {
-      cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar4>();
-      uchar_c4_ref.normalized = false;
-      uchar_c4_ref.filterMode = cudaFilterModeLinear;
-      uchar_c4_ref.addressMode[0] = cudaAddressModeClamp;
-      uchar_c4_ref.addressMode[1] = cudaAddressModeClamp;
-      code = cudaBindTexture2D(0, uchar_c4_ref, src, desc, src_cols, src_rows,
-                               (size_t)src_stride);
-      if (code != cudaSuccess) {
-        LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-        return RC_DEVICE_RUNTIME_ERROR;
-      }
+    //   resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+    //       dst_cols, channels, dst_stride, col_scale, row_scale);
+    // }
+    // else if (channels == 4 && (src_pitch & (texture_alignment - 1)) == 0) {
+    //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar4>();
+    //   uchar_c4_ref.normalized = false;
+    //   uchar_c4_ref.filterMode = cudaFilterModeLinear;
+    //   uchar_c4_ref.addressMode[0] = cudaAddressModeClamp;
+    //   uchar_c4_ref.addressMode[1] = cudaAddressModeClamp;
+    //   code = cudaBindTexture2D(0, uchar_c4_ref, src, desc, src_cols, src_rows,
+    //                            (size_t)src_stride);
+    //   if (code != cudaSuccess) {
+    //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+    //     return RC_DEVICE_RUNTIME_ERROR;
+    //   }
 
-      resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-          dst_cols, channels, dst_stride, col_scale, row_scale);
-    }
-    else {
-      resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
-          channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
-          row_scale);
-    }
+    //   resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+    //       dst_cols, channels, dst_stride, col_scale, row_scale);
+    // }
+    // else {
+    //   resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+    //       channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
+    //       row_scale);
+    // }
+    resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+        channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
+        row_scale);
   }
   else if (interpolation == INTERPOLATION_NEAREST_POINT) {
     if (channels == 1) {
@@ -1153,45 +1156,48 @@ RetCode resize(const uchar* src, int src_rows, int src_cols, int channels,
       }
     }
     else {
-      if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar>();
-        uchar_c1_ref.normalized = false;
-        uchar_c1_ref.filterMode = cudaFilterModeLinear;
-        uchar_c1_ref.addressMode[0] = cudaAddressModeClamp;
-        uchar_c1_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, uchar_c1_ref, src, desc, src_cols, src_rows,
-                                (size_t)src_stride);
-        if (code != cudaSuccess) {
-          LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-          return RC_DEVICE_RUNTIME_ERROR;
-        }
+      // if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
+      //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar>();
+      //   uchar_c1_ref.normalized = false;
+      //   uchar_c1_ref.filterMode = cudaFilterModeLinear;
+      //   uchar_c1_ref.addressMode[0] = cudaAddressModeClamp;
+      //   uchar_c1_ref.addressMode[1] = cudaAddressModeClamp;
+      //   code = cudaBindTexture2D(0, uchar_c1_ref, src, desc, src_cols, src_rows,
+      //                           (size_t)src_stride);
+      //   if (code != cudaSuccess) {
+      //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+      //     return RC_DEVICE_RUNTIME_ERROR;
+      //   }
 
-        resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-            dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
-            inv_row_scale);
-      }
-      else if (channels == 4 && (src_pitch & (texture_alignment - 1)) == 0) {
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar4>();
-        uchar_c4_ref.normalized = false;
-        uchar_c4_ref.filterMode = cudaFilterModeLinear;
-        uchar_c4_ref.addressMode[0] = cudaAddressModeClamp;
-        uchar_c4_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, uchar_c4_ref, src, desc, src_cols, src_rows,
-                                (size_t)src_stride);
-        if (code != cudaSuccess) {
-          LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-          return RC_DEVICE_RUNTIME_ERROR;
-        }
+      //   resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+      //       dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
+      //       inv_row_scale);
+      // }
+      // else if (channels == 4 && (src_pitch & (texture_alignment - 1)) == 0) {
+      //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<uchar4>();
+      //   uchar_c4_ref.normalized = false;
+      //   uchar_c4_ref.filterMode = cudaFilterModeLinear;
+      //   uchar_c4_ref.addressMode[0] = cudaAddressModeClamp;
+      //   uchar_c4_ref.addressMode[1] = cudaAddressModeClamp;
+      //   code = cudaBindTexture2D(0, uchar_c4_ref, src, desc, src_cols, src_rows,
+      //                           (size_t)src_stride);
+      //   if (code != cudaSuccess) {
+      //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+      //     return RC_DEVICE_RUNTIME_ERROR;
+      //   }
 
-        resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-            dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
-            inv_row_scale);
-      }
-      else {
-        resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
-            channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
-            col_scale, row_scale, inv_col_scale, inv_row_scale);
-      }
+      //   resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+      //       dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
+      //       inv_row_scale);
+      // }
+      // else {
+      //   resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+      //       channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
+      //       col_scale, row_scale, inv_col_scale, inv_row_scale);
+      // }
+      resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+          channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
+          col_scale, row_scale, inv_col_scale, inv_row_scale);
     }
   }
   else {
@@ -1255,27 +1261,30 @@ RetCode resize(const float* src, int src_rows, int src_cols, int channels,
   size_t src_pitch = src_stride * sizeof(float);
 
   if (interpolation == INTERPOLATION_LINEAR) {
-    if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
-      cudaChannelFormatDesc desc = cudaCreateChannelDesc<float>();
-      float_c1_ref.normalized = false;
-      float_c1_ref.filterMode = cudaFilterModeLinear;
-      float_c1_ref.addressMode[0] = cudaAddressModeClamp;
-      float_c1_ref.addressMode[1] = cudaAddressModeClamp;
-      code = cudaBindTexture2D(0, float_c1_ref, src, desc, src_cols, src_rows,
-                               (size_t)src_stride * sizeof(float));
-      if (code != cudaSuccess) {
-        LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-        return RC_DEVICE_RUNTIME_ERROR;
-      }
+    // if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
+    //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<float>();
+    //   float_c1_ref.normalized = false;
+    //   float_c1_ref.filterMode = cudaFilterModeLinear;
+    //   float_c1_ref.addressMode[0] = cudaAddressModeClamp;
+    //   float_c1_ref.addressMode[1] = cudaAddressModeClamp;
+    //   code = cudaBindTexture2D(0, float_c1_ref, src, desc, src_cols, src_rows,
+    //                            (size_t)src_stride * sizeof(float));
+    //   if (code != cudaSuccess) {
+    //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+    //     return RC_DEVICE_RUNTIME_ERROR;
+    //   }
 
-      resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-          dst_cols, channels, dst_stride, col_scale, row_scale);
-    }
-    else {
-      resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
-          channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
-          row_scale);
-    }
+    //   resizeLinearTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+    //       dst_cols, channels, dst_stride, col_scale, row_scale);
+    // }
+    // else {
+    //   resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+    //       channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
+    //       row_scale);
+    // }
+    resizeLinearKernel<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+        channels, src_stride, dst, dst_rows, dst_cols, dst_stride, col_scale,
+        row_scale);
   }
   else if (interpolation == INTERPOLATION_NEAREST_POINT) {
     if (channels == 1) {
@@ -1332,28 +1341,31 @@ RetCode resize(const float* src, int src_rows, int src_cols, int channels,
       }
     }
     else {
-      if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
-        cudaChannelFormatDesc desc = cudaCreateChannelDesc<float>();
-        float_c1_ref.normalized = false;
-        float_c1_ref.filterMode = cudaFilterModeLinear;
-        float_c1_ref.addressMode[0] = cudaAddressModeClamp;
-        float_c1_ref.addressMode[1] = cudaAddressModeClamp;
-        code = cudaBindTexture2D(0, float_c1_ref, src, desc, src_cols, src_rows,
-                                (size_t)src_stride * sizeof(float));
-        if (code != cudaSuccess) {
-          LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
-          return RC_DEVICE_RUNTIME_ERROR;
-        }
+      // if (channels == 1 && (src_pitch & (texture_alignment - 1)) == 0) {
+      //   cudaChannelFormatDesc desc = cudaCreateChannelDesc<float>();
+      //   float_c1_ref.normalized = false;
+      //   float_c1_ref.filterMode = cudaFilterModeLinear;
+      //   float_c1_ref.addressMode[0] = cudaAddressModeClamp;
+      //   float_c1_ref.addressMode[1] = cudaAddressModeClamp;
+      //   code = cudaBindTexture2D(0, float_c1_ref, src, desc, src_cols, src_rows,
+      //                           (size_t)src_stride * sizeof(float));
+      //   if (code != cudaSuccess) {
+      //     LOG(ERROR) << "CUDA texture error: " << cudaGetErrorString(code);
+      //     return RC_DEVICE_RUNTIME_ERROR;
+      //   }
 
-        resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
-            dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
-            inv_row_scale);
-      }
-      else {
-        resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
-            channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
-            col_scale, row_scale, inv_col_scale, inv_row_scale);
-      }
+      //   resizeAreaTextureKernel<<<grid, block, 0, stream>>>(dst, dst_rows,
+      //       dst_cols, channels, dst_stride, col_scale, row_scale, inv_col_scale,
+      //       inv_row_scale);
+      // }
+      // else {
+      //   resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+      //       channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
+      //       col_scale, row_scale, inv_col_scale, inv_row_scale);
+      // }
+      resizeAreaKernel2<<<grid, block, 0, stream>>>(src, src_rows, src_cols,
+          channels, src_stride, dst, dst_rows, dst_cols, dst_stride,
+          col_scale, row_scale, inv_col_scale, inv_row_scale);
     }
   }
   else {

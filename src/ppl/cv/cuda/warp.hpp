@@ -22,248 +22,248 @@ namespace cuda {
 
 #define TEXTURE_ALIGNMENT 32
 
-static texture<uchar, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c1_ref;
-static texture<uchar4, cudaTextureType2D,
-               cudaReadModeNormalizedFloat> uchar_c4_ref;
-static texture<float, cudaTextureType2D,
-               cudaReadModeElementType> float_c1_ref;
-static texture<float4, cudaTextureType2D,
-               cudaReadModeElementType> float_c4_ref;
+// static texture<uchar, cudaTextureType2D,
+//                cudaReadModeNormalizedFloat> uchar_c1_ref;
+// static texture<uchar4, cudaTextureType2D,
+//                cudaReadModeNormalizedFloat> uchar_c4_ref;
+// static texture<float, cudaTextureType2D,
+//                cudaReadModeElementType> float_c1_ref;
+// static texture<float4, cudaTextureType2D,
+//                cudaReadModeElementType> float_c4_ref;
 
-template <typename Transform>
-__global__
-void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
-                         int channels, int src_stride, Transform transform,
-                         uchar* dst, int dst_rows, int dst_cols, int dst_stride,
-                         BorderType border_type, uchar border_value) {
-  int element_x = (blockIdx.x << kBlockShiftX0) + threadIdx.x;
-  int element_y = (blockIdx.y << kBlockShiftY0) + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// template <typename Transform>
+// __global__
+// void warpLinearTexKernel(const uchar* src, int src_rows, int src_cols,
+//                          int channels, int src_stride, Transform transform,
+//                          uchar* dst, int dst_rows, int dst_cols, int dst_stride,
+//                          BorderType border_type, uchar border_value) {
+//   int element_x = (blockIdx.x << kBlockShiftX0) + threadIdx.x;
+//   int element_y = (blockIdx.y << kBlockShiftY0) + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float2 src_xy = transform.calculateCoordinates(element_x, element_y);
-  if (border_type == BORDER_CONSTANT || border_type == BORDER_TRANSPARENT) {
-    int src_x0 = __float2int_rd(src_xy.x);
-    int src_y0 = __float2int_rd(src_xy.y);
-    int src_x1 = src_x0 + 1;
-    int src_y1 = src_y0 + 1;
+//   float2 src_xy = transform.calculateCoordinates(element_x, element_y);
+//   if (border_type == BORDER_CONSTANT || border_type == BORDER_TRANSPARENT) {
+//     int src_x0 = __float2int_rd(src_xy.x);
+//     int src_y0 = __float2int_rd(src_xy.y);
+//     int src_x1 = src_x0 + 1;
+//     int src_y1 = src_y0 + 1;
 
-    bool flag0 = src_y0 >= 0 && src_y0 < src_rows && src_x0 >= 0 &&
-                 src_x0 < src_cols;
-    bool flag1 = src_y0 >= 0 && src_y0 < src_rows && src_x1 >= 0 &&
-                 src_x1 < src_cols;
-    bool flag2 = src_y1 >= 0 && src_y1 < src_rows && src_x0 >= 0 &&
-                 src_x0 < src_cols;
-    bool flag3 = src_y1 >= 0 && src_y1 < src_rows && src_x1 >= 0 &&
-                 src_x1 < src_cols;
+//     bool flag0 = src_y0 >= 0 && src_y0 < src_rows && src_x0 >= 0 &&
+//                  src_x0 < src_cols;
+//     bool flag1 = src_y0 >= 0 && src_y0 < src_rows && src_x1 >= 0 &&
+//                  src_x1 < src_cols;
+//     bool flag2 = src_y1 >= 0 && src_y1 < src_rows && src_x0 >= 0 &&
+//                  src_x0 < src_cols;
+//     bool flag3 = src_y1 >= 0 && src_y1 < src_rows && src_x1 >= 0 &&
+//                  src_x1 < src_cols;
 
-    if ((border_type == BORDER_TRANSPARENT) &&
-        ((!flag0) || (!flag1) || (!flag2) || (!flag3))) {
-      return;
-    }
+//     if ((border_type == BORDER_TRANSPARENT) &&
+//         ((!flag0) || (!flag1) || (!flag2) || (!flag3))) {
+//       return;
+//     }
 
-    if (channels == 1) {
-      if (flag0 && flag1 && flag2 && flag3) {
-        float value = tex2D(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
-        value *= 255.0f;
+//     if (channels == 1) {
+//       if (flag0 && flag1 && flag2 && flag3) {
+//         float value = tex2D<float>(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//         value *= 255.0f;
 
-        uchar* output = (uchar*)(dst + element_y * dst_stride);
-        output[element_x] = saturateCast(value);
-      }
-      else {
-        uchar* input = (uchar*)(src + src_y0 * src_stride);
-        uchar src_value0 = flag0 ? input[src_x0] : border_value;
-        uchar src_value1 = flag1 ? input[src_x1] : border_value;
-        float value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
-        float value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
-        float sum = 0.f;
-        sum += value0;
-        sum += value1;
+//         uchar* output = (uchar*)(dst + element_y * dst_stride);
+//         output[element_x] = saturateCast(value);
+//       }
+//       else {
+//         uchar* input = (uchar*)(src + src_y0 * src_stride);
+//         uchar src_value0 = flag0 ? input[src_x0] : border_value;
+//         uchar src_value1 = flag1 ? input[src_x1] : border_value;
+//         float value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
+//         float value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
+//         float sum = 0.f;
+//         sum += value0;
+//         sum += value1;
 
-        input = (uchar*)(src + src_y1 * src_stride);
-        src_value0 = flag2 ? input[src_x0] : border_value;
-        src_value1 = flag3 ? input[src_x1] : border_value;
-        value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
-        value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
-        sum += value0;
-        sum += value1;
+//         input = (uchar*)(src + src_y1 * src_stride);
+//         src_value0 = flag2 ? input[src_x0] : border_value;
+//         src_value1 = flag3 ? input[src_x1] : border_value;
+//         value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
+//         value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
+//         sum += value0;
+//         sum += value1;
 
-        uchar* output = (uchar*)(dst + element_y * dst_stride);
-        output[element_x] = saturateCast(sum);
-      }
-    }
-    else {  // channels == 4
-      if (flag0 && flag1 && flag2 && flag3) {
-        float4 value = tex2D(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
-        value.x *= 255.0f;
-        value.y *= 255.0f;
-        value.z *= 255.0f;
-        value.w *= 255.0f;
+//         uchar* output = (uchar*)(dst + element_y * dst_stride);
+//         output[element_x] = saturateCast(sum);
+//       }
+//     }
+//     else {  // channels == 4
+//       if (flag0 && flag1 && flag2 && flag3) {
+//         float4 value = tex2D<float4>(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//         value.x *= 255.0f;
+//         value.y *= 255.0f;
+//         value.z *= 255.0f;
+//         value.w *= 255.0f;
 
-        uchar4* output = (uchar4*)(dst + element_y * dst_stride);
-        output[element_x] = saturateCastVector<uchar4, float4>(value);
-      }
-      else {
-        uchar4 border_value1 = make_uchar4(border_value, border_value,
-                                           border_value, border_value);
-        uchar4* input = (uchar4*)(src + src_y0 * src_stride);
-        uchar4 src_value0 = flag0 ? input[src_x0] : border_value1;
-        uchar4 src_value1 = flag1 ? input[src_x1] : border_value1;
-        float4 value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
-        float4 value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
-        float4 sum = make_float4(0.f, 0.f, 0.f, 0.f);
-        sum += value0;
-        sum += value1;
+//         uchar4* output = (uchar4*)(dst + element_y * dst_stride);
+//         output[element_x] = saturateCastVector<uchar4, float4>(value);
+//       }
+//       else {
+//         uchar4 border_value1 = make_uchar4(border_value, border_value,
+//                                            border_value, border_value);
+//         uchar4* input = (uchar4*)(src + src_y0 * src_stride);
+//         uchar4 src_value0 = flag0 ? input[src_x0] : border_value1;
+//         uchar4 src_value1 = flag1 ? input[src_x1] : border_value1;
+//         float4 value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
+//         float4 value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
+//         float4 sum = make_float4(0.f, 0.f, 0.f, 0.f);
+//         sum += value0;
+//         sum += value1;
 
-        input = (uchar4*)(src + src_y1 * src_stride);
-        src_value0 = flag2 ? input[src_x0] : border_value1;
-        src_value1 = flag3 ? input[src_x1] : border_value1;
-        value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
-        value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
-        sum += value0;
-        sum += value1;
+//         input = (uchar4*)(src + src_y1 * src_stride);
+//         src_value0 = flag2 ? input[src_x0] : border_value1;
+//         src_value1 = flag3 ? input[src_x1] : border_value1;
+//         value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
+//         value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
+//         sum += value0;
+//         sum += value1;
 
-        uchar4* output = (uchar4*)(dst + element_y * dst_stride);
-        output[element_x] = saturateCastVector<uchar4, float4>(sum);
-      }
-    }
-  }
-  else if (border_type == BORDER_REPLICATE) {
-    if (channels == 1) {
-      float value = tex2D(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
-      value *= 255.0f;
+//         uchar4* output = (uchar4*)(dst + element_y * dst_stride);
+//         output[element_x] = saturateCastVector<uchar4, float4>(sum);
+//       }
+//     }
+//   }
+//   else if (border_type == BORDER_REPLICATE) {
+//     if (channels == 1) {
+//       float value = tex2D<float>(uchar_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//       value *= 255.0f;
 
-      uchar* output = (uchar*)(dst + element_y * dst_stride);
-      output[element_x] = saturateCast(value);
-    }
-    else {  // channels == 4
-      float4 value = tex2D(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
-      value.x *= 255.0f;
-      value.y *= 255.0f;
-      value.z *= 255.0f;
-      value.w *= 255.0f;
+//       uchar* output = (uchar*)(dst + element_y * dst_stride);
+//       output[element_x] = saturateCast(value);
+//     }
+//     else {  // channels == 4
+//       float4 value = tex2D<float4>(uchar_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//       value.x *= 255.0f;
+//       value.y *= 255.0f;
+//       value.z *= 255.0f;
+//       value.w *= 255.0f;
 
-      uchar4* output = (uchar4*)(dst + element_y * dst_stride);
-      output[element_x] = saturateCastVector<uchar4, float4>(value);
-    }
-  }
-  else {
-  }
-}
+//       uchar4* output = (uchar4*)(dst + element_y * dst_stride);
+//       output[element_x] = saturateCastVector<uchar4, float4>(value);
+//     }
+//   }
+//   else {
+//   }
+// }
 
-template <typename Transform>
-__global__
-void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
-                         int channels, int src_stride, Transform transform,
-                         float* dst, int dst_rows, int dst_cols, int dst_stride,
-                         BorderType border_type, float border_value) {
-  int element_x = (blockIdx.x << kBlockShiftX1) + threadIdx.x;
-  int element_y = (blockIdx.y << kBlockShiftY1) + threadIdx.y;
-  if (element_x >= dst_cols || element_y >= dst_rows) {
-    return;
-  }
+// template <typename Transform>
+// __global__
+// void warpLinearTexKernel(const float* src, int src_rows, int src_cols,
+//                          int channels, int src_stride, Transform transform,
+//                          float* dst, int dst_rows, int dst_cols, int dst_stride,
+//                          BorderType border_type, float border_value) {
+//   int element_x = (blockIdx.x << kBlockShiftX1) + threadIdx.x;
+//   int element_y = (blockIdx.y << kBlockShiftY1) + threadIdx.y;
+//   if (element_x >= dst_cols || element_y >= dst_rows) {
+//     return;
+//   }
 
-  float2 src_xy = transform.calculateCoordinates(element_x, element_y);
-  if (border_type == BORDER_CONSTANT || border_type == BORDER_TRANSPARENT) {
-    int src_x0 = __float2int_rd(src_xy.x);
-    int src_y0 = __float2int_rd(src_xy.y);
-    int src_x1 = src_x0 + 1;
-    int src_y1 = src_y0 + 1;
+//   float2 src_xy = transform.calculateCoordinates(element_x, element_y);
+//   if (border_type == BORDER_CONSTANT || border_type == BORDER_TRANSPARENT) {
+//     int src_x0 = __float2int_rd(src_xy.x);
+//     int src_y0 = __float2int_rd(src_xy.y);
+//     int src_x1 = src_x0 + 1;
+//     int src_y1 = src_y0 + 1;
 
-    bool flag0 = src_y0 >= 0 && src_y0 < src_rows && src_x0 >= 0 &&
-                 src_x0 < src_cols;
-    bool flag1 = src_y0 >= 0 && src_y0 < src_rows && src_x1 >= 0 &&
-                 src_x1 < src_cols;
-    bool flag2 = src_y1 >= 0 && src_y1 < src_rows && src_x0 >= 0 &&
-                 src_x0 < src_cols;
-    bool flag3 = src_y1 >= 0 && src_y1 < src_rows && src_x1 >= 0 &&
-                 src_x1 < src_cols;
+//     bool flag0 = src_y0 >= 0 && src_y0 < src_rows && src_x0 >= 0 &&
+//                  src_x0 < src_cols;
+//     bool flag1 = src_y0 >= 0 && src_y0 < src_rows && src_x1 >= 0 &&
+//                  src_x1 < src_cols;
+//     bool flag2 = src_y1 >= 0 && src_y1 < src_rows && src_x0 >= 0 &&
+//                  src_x0 < src_cols;
+//     bool flag3 = src_y1 >= 0 && src_y1 < src_rows && src_x1 >= 0 &&
+//                  src_x1 < src_cols;
 
-    if ((border_type == BORDER_TRANSPARENT) &&
-        ((!flag0) || (!flag1) || (!flag2) || (!flag3))) {
-      return;
-    }
+//     if ((border_type == BORDER_TRANSPARENT) &&
+//         ((!flag0) || (!flag1) || (!flag2) || (!flag3))) {
+//       return;
+//     }
 
-    if (channels == 1) {
-      if (flag0 && flag1 && flag2 && flag3) {
-        float value = tex2D(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//     if (channels == 1) {
+//       if (flag0 && flag1 && flag2 && flag3) {
+//         float value = tex2D<float>(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
-        float* output = (float*)((uchar*)dst + element_y * dst_stride);
-        output[element_x] = value;
-      }
-      else {
-        float* input = (float*)((uchar*)src + src_y0 * src_stride);
-        float src_value0 = flag0 ? input[src_x0] : border_value;
-        float src_value1 = flag1 ? input[src_x1] : border_value;
-        float value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
-        float value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
-        float sum = 0.f;
-        sum += value0;
-        sum += value1;
+//         float* output = (float*)((uchar*)dst + element_y * dst_stride);
+//         output[element_x] = value;
+//       }
+//       else {
+//         float* input = (float*)((uchar*)src + src_y0 * src_stride);
+//         float src_value0 = flag0 ? input[src_x0] : border_value;
+//         float src_value1 = flag1 ? input[src_x1] : border_value;
+//         float value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
+//         float value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
+//         float sum = 0.f;
+//         sum += value0;
+//         sum += value1;
 
-        input = (float*)((uchar*)src + src_y1 * src_stride);
-        src_value0 = flag2 ? input[src_x0] : border_value;
-        src_value1 = flag3 ? input[src_x1] : border_value;
-        value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
-        value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
-        sum += value0;
-        sum += value1;
+//         input = (float*)((uchar*)src + src_y1 * src_stride);
+//         src_value0 = flag2 ? input[src_x0] : border_value;
+//         src_value1 = flag3 ? input[src_x1] : border_value;
+//         value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
+//         value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
+//         sum += value0;
+//         sum += value1;
 
-        float* output = (float*)((uchar*)dst + element_y * dst_stride);
-        output[element_x] = sum;
-      }
-    }
-    else {  // channels == 4
-      if (flag0 && flag1 && flag2 && flag3) {
-        float4 value = tex2D(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//         float* output = (float*)((uchar*)dst + element_y * dst_stride);
+//         output[element_x] = sum;
+//       }
+//     }
+//     else {  // channels == 4
+//       if (flag0 && flag1 && flag2 && flag3) {
+//         float4 value = tex2D<float4>(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
-        float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
-        output[element_x] = value;
-      }
-      else {
-        float4 border_value1 = make_float4(border_value, border_value,
-                                           border_value, border_value);
-        float4* input = (float4*)((uchar*)src + src_y0 * src_stride);
-        float4 src_value0 = flag0 ? input[src_x0] : border_value1;
-        float4 src_value1 = flag1 ? input[src_x1] : border_value1;
-        float4 value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
-        float4 value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
-        float4 sum = make_float4(0.f, 0.f, 0.f, 0.f);
-        sum += value0;
-        sum += value1;
+//         float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
+//         output[element_x] = value;
+//       }
+//       else {
+//         float4 border_value1 = make_float4(border_value, border_value,
+//                                            border_value, border_value);
+//         float4* input = (float4*)((uchar*)src + src_y0 * src_stride);
+//         float4 src_value0 = flag0 ? input[src_x0] : border_value1;
+//         float4 src_value1 = flag1 ? input[src_x1] : border_value1;
+//         float4 value0 = (src_x1 - src_xy.x) * (src_y1 - src_xy.y) * src_value0;
+//         float4 value1 = (src_xy.x - src_x0) * (src_y1 - src_xy.y) * src_value1;
+//         float4 sum = make_float4(0.f, 0.f, 0.f, 0.f);
+//         sum += value0;
+//         sum += value1;
 
-        input = (float4*)((uchar*)src + src_y1 * src_stride);
-        src_value0 = flag2 ? input[src_x0] : border_value1;
-        src_value1 = flag3 ? input[src_x1] : border_value1;
-        value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
-        value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
-        sum += value0;
-        sum += value1;
+//         input = (float4*)((uchar*)src + src_y1 * src_stride);
+//         src_value0 = flag2 ? input[src_x0] : border_value1;
+//         src_value1 = flag3 ? input[src_x1] : border_value1;
+//         value0 = (src_x1 - src_xy.x) * (src_xy.y - src_y0) * src_value0;
+//         value1 = (src_xy.x - src_x0) * (src_xy.y - src_y0) * src_value1;
+//         sum += value0;
+//         sum += value1;
 
-        float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
-        output[element_x] = sum;
-      }
-    }
-  }
-  else if (border_type == BORDER_REPLICATE) {
-    if (channels == 1) {
-      float value = tex2D(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//         float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
+//         output[element_x] = sum;
+//       }
+//     }
+//   }
+//   else if (border_type == BORDER_REPLICATE) {
+//     if (channels == 1) {
+//       float value = tex2D<float>(float_c1_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
-      float* output = (float*)((uchar*)dst + element_y * dst_stride);
-      output[element_x] = value;
-    }
-    else {  // channels == 4
-      float4 value = tex2D(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
+//       float* output = (float*)((uchar*)dst + element_y * dst_stride);
+//       output[element_x] = value;
+//     }
+//     else {  // channels == 4
+//       float4 value = tex2D<float4>(float_c4_ref, src_xy.x + 0.5f, src_xy.y + 0.5f);
 
-      float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
-      output[element_x] = value;
-    }
-  }
-  else {
-  }
-}
+//       float4* output = (float4*)((uchar*)dst + element_y * dst_stride);
+//       output[element_x] = value;
+//     }
+//   }
+//   else {
+//   }
+// }
 
 template <typename Transform>
 __global__
